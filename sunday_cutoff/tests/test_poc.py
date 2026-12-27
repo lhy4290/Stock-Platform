@@ -1,10 +1,14 @@
 import datetime as dt
+from pathlib import Path
+
 import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from fetch import build_weekends, close_hour_utc, price_at
 from metrics import add_metrics, summarize
+
+HERE = Path(__file__).parents[1]
 
 D, UTC = dt.date, dt.timezone.utc
 ts = lambda d, h=0: dt.datetime.combine(d, dt.time(h), UTC).timestamp()
@@ -35,13 +39,13 @@ def test_long_weekend_uses_holiday_night():
     assert row["token_ref"] == 10.0 and row["token_end"] == 10.8 and row["open_date"] == "2026-09-08"
 
 def test_dataset_integrity():
-    df = pd.read_csv("data/weekends.csv")
+    df = pd.read_csv(HERE / "data" / "weekends.csv")
     assert not df.isna().any().any() and not df.duplicated(["ticker", "open_date"]).any()
     assert (df.ref_date < df.open_date).all()
     assert (df.token_ref / df.stock_close - 1).abs().max() < 0.02   # 代幣和股票配對正確
 
 def test_app_runs_and_interacts():
-    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    at = AppTest.from_file(str(HERE / "app.py"), default_timeout=30).run()
     assert not at.exception
     at.selectbox[0].set_value("NVDA").run(); assert not at.exception
     at.sidebar.multiselect[0].set_value(["AAPL"]).run(); assert not at.exception

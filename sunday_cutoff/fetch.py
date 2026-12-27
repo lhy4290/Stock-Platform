@@ -1,12 +1,16 @@
-"""重新下載真實資料並重建 data/weekends.csv。用法：python fetch.py（約 3 分鐘）
+"""重新下載真實資料並重建 sunday_cutoff/data/weekends.csv。用法：python sunday_cutoff/fetch.py（約 3 分鐘）
 
 代幣：xStocks 在 Solana 鏈上交易所（Raydium）的每小時成交價，經 GeckoTerminal 公開 API 取得
 股票：Yahoo Finance 日資料
 注意：GeckoTerminal 免費版只提供約半年的歷史，且每分鐘有次數限制。"""
 import datetime as dt
 import time
+from pathlib import Path
+
 import pandas as pd
 import requests
+
+CSV = Path(__file__).parent / "data" / "weekends.csv"
 
 POOLS = {  # Solana 上流動性最大的 xStocks/USDC 交易池
     "TSLA": "8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF",
@@ -87,13 +91,13 @@ def main():
         print("下載", t)
         rows += build_weekends(t, token_hourly(pool), stock_daily(t))
     new = pd.DataFrame(rows)
-    old = pd.read_csv("data/weekends.csv")
+    old = pd.read_csv(CSV)
     m = old.merge(new, on=["ticker", "open_date"], suffixes=("_old", "_new"))
     print(f"重新下載 {len(new)} 列，與原檔重疊 {len(m)} 列")
     for c in ["token_ref", "token_end", "stock_close", "stock_open"]:
         bad = m[(m[c + "_old"] - m[c + "_new"]).abs() > 0.011]
         print(f"  {c}：不一致 {len(bad)} 列")
-    new.to_csv("data/weekends.csv", index=False)
+    new.to_csv(CSV, index=False)
 
 if __name__ == "__main__":
     main()

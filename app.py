@@ -1,101 +1,270 @@
-import altair as alt
+"""
+PoC 網頁 Demo：代幣化美股週末動態估值
+
+執行方式：
+  1. 先跑過 python run_all.py（或 --demo），產生 data/ 與 output/
+  2. streamlit run app.py
+  3. 瀏覽器會自動打開 http://localhost:8501
+"""
+import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
-from metrics import BINANCE, FLAT, add_metrics, summarize
+import analysis
+import config
 
-INK, RED, MUTE = "#402C2C", "#7E0000", "#9C8F86"
-st.set_page_config(page_title="代幣化美股週末價格偏離觀察工具", page_icon="🕯️", layout="wide")
-df = add_metrics(pd.read_csv("data/weekends.csv"))
-TICKERS = ["TSLA", "NVDA", "AAPL"]
+st.set_page_config(page_title="代幣化美股週末動態估值", page_icon="📈", layout="wide")
+
+# 簡報「週一開盤前，你會不會被清算？」的假設情境：TSLA 2026-12-04 → 12-07
+SLIDE_CASE = {"ticker": "TSLA", "fri_close": 410.65, "token_ret": -9.3, "qty": 10.0, "debt": 2880.0, "lt": 0.75}
+
+MODEL_COLORS = {"凍結價格（傳統預言機）": "#9ca3af", "直接用代幣漲跌": "#f59e0b",
+                "線性回歸": "#2563eb", "隨機森林": "#ea580c"}
+
+
+# ------------------------------------------------------------------
+# 載入資料與模型（只算一次）
+# ------------------------------------------------------------------
+@st.cache_data
+def load_data():
+    weekend = pd.read_csv(config.OUTPUT_DIR / "weekend_table.csv")
+    token = pd.read_csv(config.DATA_DIR / "token_hourly.csv")
+    token["time_utc"] = pd.to_datetime(token["time_utc"], utc=True)
+    source = (config.DATA_DIR / "SOURCE.txt").read_text(encoding="utf-8").split()[0]
+    return weekend, token, source
+
+
+@st.cache_resource
+def load_models(weekend: pd.DataFrame):
+    train, test = analysis.split_by_time(weekend)
+    lin, rf, resid_std = analysis.fit_models(train)
+    return lin, rf, resid_std, train, test
+
+
+def predict_all(row: dict, lin, rf) -> dict:
+    """回傳四種方法預測的跳空幅度。"""
+    x_lin = pd.DataFrame([[row["token_ret"]]], columns=["token_ret"])
+    x_rf = pd.DataFrame([[row[f] for f in analysis.FEATURES]], columns=analysis.FEATURES)
+    return {
+        "凍結價格（傳統預言機）": 0.0,
+        "直接用代幣漲跌": row["token_ret"],
+        "線性回歸": float(lin.predict(x_lin)[0]),
+        "隨機森林": float(rf.predict(x_rf)[0]),
+    }
+
+
+try:
+    weekend, token, source = load_data()
+except FileNotFoundError:
+    st.error("找不到資料。請先在終端機執行 `python run_all.py`（或 `python run_all.py --demo`），再重新整理此頁。")
+    st.stop()
+
+lin, rf, resid_std, train, test = load_models(weekend)
+
+# ------------------------------------------------------------------
+# 頁首
+# ------------------------------------------------------------------
+st.title("📈 代幣化美股週末動態估值")
+st.caption("美股週末休市時，用鏈上代幣價格與 AI 模型估算週一開盤價，取代「凍結在週五收盤價」的傳統做法。")
 
 with st.sidebar:
-    who = st.multiselect("股票", TICKERS, default=TICKERS)
-    st.markdown(f"**資料**：{df.open_date.nunique()} 個週末 × {df.ticker.nunique()} 檔 = {len(df)} 筆\n\n"
-                f"{df.ref_date.min()} ～ {df.open_date.max()}")
-    st.markdown("**區塊鏈的角色**\n\n代幣價格來自 xStocks 代幣在 **Solana 鏈上交易所（Raydium）** 的成交紀錄，"
-                "每筆都公開記在區塊鏈上，經 GeckoTerminal 整理成每小時價格。股票價格來自 Yahoo Finance。\n\n"
-                "本工具只讀取資料，不寫智能合約。")
-    st.caption("僅供研究展示，非投資建議")
+    st.header("資料資訊")
+    if source == "SIMULATED":
+        st.warning("目前使用**模擬資料**，只用來展示流程，數字不代表研究結果。")
+    else:
+        st.success("目前使用**真實資料**")
+    st.markdown(
+        f"""
+- 代幣價格：GeckoTerminal（Solana 鏈上 DEX）
+- 美股／BTC：Yahoo Finance
+- 股票：{', '.join(config.TICKERS)}
+- 樣本：{len(weekend)} 筆（{weekend['fri_date'].nunique()} 個週末）
+- 訓練集：{train['fri_date'].min()} ~ {train['fri_date'].max()}
+- 測試集：{test['fri_date'].min()} ~ {test['fri_date'].max()}
+"""
+    )
+    st.caption("本工具為課堂 PoC，不構成投資建議。")
 
-st.title("代幣化美股週末價格偏離觀察工具")
-st.caption("美股週末休市，代幣照常在鏈上交易。週末代幣的漲跌，反映了週一跳空的幾成？")
+tab1, tab2, tab3 = st.tabs(["① 週末案例回放", "② 即時試算＋抵押風險", "③ 整體驗證結果"])
 
-v = df[df.ticker.isin(who)]
-if v.empty:
-    st.info("請在左側至少選一檔股票。")
-    st.stop()
-s = summarize(v)
+# ------------------------------------------------------------------
+# ① 週末案例回放
+# ------------------------------------------------------------------
+with tab1:
+    st.subheader("選一個過去的週末，看代幣怎麼走、各方法預測得準不準")
+    c1, c2 = st.columns([1, 2])
+    ticker = c1.selectbox("股票", list(config.TICKERS), key="t1")
+    w = weekend[weekend["ticker"] == ticker].copy()
+    w["label"] = w.apply(
+        lambda r: f"{r['fri_date']} → {r['mon_date']}（跳空 {r['stock_gap'] * 100:+.2f}%）"
+        + ("　[測試集]" if r["fri_date"] >= test["fri_date"].min() else ""), axis=1)
+    default_idx = int(w["stock_gap"].abs().values.argmax())
+    label = c2.selectbox("週末（[測試集] = 模型訓練時沒看過）", w["label"].tolist(), index=default_idx)
+    row = w[w["label"] == label].iloc[0]
 
-# ---------- 1. 主要結果 ----------
-c1, c2, c3 = st.columns(3)
-c1.metric("反映比例中位數", f"{s['反映比例中位數']:.0%}",
-          help="週末代幣漲跌 ÷ 週一跳空，取中位數。只計週一跳空 ≥ 0.5% 的週末")
-c2.metric("方向正確率", f"{s['方向正確率']:.0%}",
-          help="週末代幣和週一跳空同方向的比例。要比「每次猜漲」高才算有用")
-c3.metric("預測誤差中位數", f"{s['代幣誤差']:.2%}",
-          help="把週末代幣漲跌當成週一跳空來猜，差了多少。要比「假設不動」小才算有用")
-c1.caption(f"對照：業界公布 {BINANCE:.0%}")
-c2.caption(f"對照：每次猜漲 {s['每次猜漲']:.0%}")
-c3.caption(f"對照：假設週一開盤＝週五收盤 {s['假設不動誤差']:.2%}")
-st.caption(f"有效樣本 {s['有效樣本']} 筆（共 {s['週末數']} 筆，週一跳空 < 0.5% 的不計反映比例與方向）")
+    preds = predict_all(row, lin, rf)
+    fri_close, mon_open = row["stock_fri_close"], row["stock_mon_open"]
 
-# ---------- 2. 每個週末：代幣漲跌 vs 週一跳空 ----------
-st.subheader("每個週末：週末代幣漲跌 vs 週一實際跳空")
-one = st.selectbox("看哪一檔", who)
-w = df[df.ticker == one].sort_values("open_date")
-long = pd.concat([w.assign(項目="週末代幣漲跌", 漲跌=w.token_move), w.assign(項目="週一實際跳空", 漲跌=w.gap)])
-long["週一"] = pd.to_datetime(long.open_date).dt.strftime("%m/%d")
-bars = alt.Chart(long).mark_bar().encode(
-    x=alt.X("週一:N", sort=None, title="週一開盤日", axis=alt.Axis(labelAngle=-45)),
-    xOffset=alt.XOffset("項目:N", sort=["週末代幣漲跌", "週一實際跳空"]),
-    y=alt.Y("漲跌:Q", axis=alt.Axis(format="%", title=None)),
-    color=alt.Color("項目:N", sort=["週末代幣漲跌", "週一實際跳空"], scale=alt.Scale(range=[RED, MUTE]),
-                    legend=alt.Legend(title=None, orient="top")),
-    tooltip=["週一", "項目", alt.Tooltip("漲跌:Q", format="+.2%")])
-zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=INK).encode(y="y")
-st.altair_chart((bars + zero).properties(height=380), width="stretch")
-ws = summarize(add_metrics(w))
-st.caption(f"{one}：兩根柱子越接近，代表週末代幣越準。這檔的反映比例中位數 {ws['反映比例中位數']:.0%}，"
-           f"方向正確率 {ws['方向正確率']:.0%}。")
+    # 走勢圖
+    t0 = pd.Timestamp(f"{row['fri_date']} 16:00", tz="America/New_York")
+    t1 = pd.Timestamp(f"{row['mon_date']} 09:30", tz="America/New_York")
+    tk = token[(token["symbol"] == row["symbol"])
+               & (token["time_utc"] >= t0 - pd.Timedelta(hours=6))
+               & (token["time_utc"] <= t1 + pd.Timedelta(hours=3))].copy()
+    # 代幣價格換算成「相對週五收盤的股價」：去除代幣與股價的水準差（例如股利再投資）
+    scale = fri_close / row["token_fri_close"]
+    tk["adj"] = tk["close"] * scale
+    tk["time_ny"] = tk["time_utc"].dt.tz_convert("America/New_York").dt.tz_localize(None)
 
-# ---------- 3. 對照業界 92% ----------
-st.subheader("對照業界：週末代幣反映了週一跳空的幾成")
-comp = [{"對象": t, "反映比例": summarize(df[df.ticker == t])["反映比例中位數"], "類別": "本工具"} for t in who]
-comp.append({"對象": "三檔合計" if len(who) > 1 else who[0] + "（合計）", "反映比例": s["反映比例中位數"], "類別": "本工具"})
-comp.append({"對象": "業界（幣安）", "反映比例": BINANCE, "類別": "業界"})
-cdf = pd.DataFrame(comp).drop_duplicates("對象")
-base = alt.Chart(cdf).encode(
-    y=alt.Y("對象:N", sort=None, title=None, axis=alt.Axis(labelFontSize=14)),
-    x=alt.X("反映比例:Q", scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%", title=None)),
-    color=alt.Color("類別:N", scale=alt.Scale(domain=["本工具", "業界"], range=[RED, MUTE]), legend=None))
-st.altair_chart((base.mark_bar(height=26) + base.mark_text(align="left", dx=6, fontSize=14).encode(
-    text=alt.Text("反映比例:Q", format=".0%"))).properties(height=60 * len(cdf)), width="stretch")
-st.caption("業界數字來自 Binance Research（bStocks 上線後 7 個週末，自家產品）。本工具用的是另一個代幣（xStocks）與另一段期間，"
-           "算法也不一定相同，所以是對照，不是逐字複製。")
+    fig = go.Figure()
+    fig.add_vrect(x0=t0.tz_localize(None), x1=t1.tz_localize(None), fillcolor="#fef3c7",
+                  opacity=0.6, line_width=0, layer="below", annotation_text="美股休市", annotation_position="top left")
+    fig.add_trace(go.Scatter(x=tk["time_ny"], y=tk["adj"], name=f"{row['symbol']} 鏈上代幣",
+                             line=dict(color="#2563eb", width=2)))
+    fig.add_trace(go.Scatter(x=[t0.tz_localize(None)], y=[fri_close], mode="markers+text",
+                             name="週五收盤", marker=dict(color="black", size=10),
+                             text=[f"週五收盤 {fri_close:.2f}"], textposition="bottom right"))
+    fig.add_trace(go.Scatter(x=[t1.tz_localize(None)], y=[mon_open], mode="markers+text",
+                             name="週一實際開盤", marker=dict(color="#dc2626", size=12, symbol="star"),
+                             text=[f"實際開盤 {mon_open:.2f}"], textposition="top left"))
+    for name, gap in preds.items():
+        fig.add_trace(go.Scatter(x=[t1.tz_localize(None)], y=[fri_close * (1 + gap)], mode="markers",
+                                 name=f"預測：{name}",
+                                 marker=dict(color=MODEL_COLORS[name], size=10, symbol="diamond")))
+    fig.update_layout(height=430, margin=dict(t=30, b=10), yaxis_title="價格 (USD)",
+                      legend=dict(orientation="h", y=-0.15), hovermode="x unified")
+    st.plotly_chart(fig, width="stretch")
 
-# ---------- 4. 明細與資料檢查 ----------
-st.subheader("逐週明細")
-show = v.sort_values(["open_date", "ticker"], ascending=[False, True])[
-    ["ticker", "ref_date", "open_date", "stock_close", "token_ref", "token_end", "stock_open", "token_move", "gap", "diff", "ratio"]]
-st.dataframe(show.rename(columns={"ticker": "股票", "ref_date": "休市前交易日", "open_date": "開盤日", "stock_close": "股票收盤",
-                                  "token_ref": "代幣（收盤當下）", "token_end": "代幣（週日晚上）", "stock_open": "股票開盤",
-                                  "token_move": "週末代幣漲跌", "gap": "週一跳空", "diff": "差多少", "ratio": "反映比例"}),
-             hide_index=True, column_config={k: st.column_config.NumberColumn(format="percent")
-                                             for k in ["週末代幣漲跌", "週一跳空", "差多少", "反映比例"]})
-st.download_button("下載 CSV", v.to_csv(index=False).encode("utf-8-sig"), "weekend_results.csv")
+    # 預測比較表
+    m1, m2, m3 = st.columns(3)
+    m1.metric("美股實際跳空", f"{row['stock_gap'] * 100:+.2f}%")
+    m2.metric("週末代幣漲跌", f"{row['token_ret'] * 100:+.2f}%")
+    m3.metric("週末代幣成交金額", f"${np.expm1(row['log_volume']):,.0f}")
 
-with st.expander("資料檢查：配對完整嗎？計算對嗎？"):
-    cnt = df.groupby("ticker").size()
-    st.markdown("**配對筆數**：" + "、".join(f"{t} {cnt.get(t, 0)} 個週末" for t in TICKERS))
-    st.markdown(f"**週五收盤當下，代幣價格和股價差多少**：中位數 {df.premium.abs().median():.2%}，"
-                f"最大 {df.premium.abs().max():.2%}（差距很小，代表代幣和股票配對正確）")
-    long_we = df[pd.to_datetime(df.open_date).dt.weekday != 0].ref_date.unique()
-    st.markdown("**連假週末**（週一放假，改用假日當晚的代幣價）：" + ("、".join(sorted(long_we)) or "無"))
-    r = df[df.ticker == one].sort_values("open_date").iloc[-1]
-    st.markdown(f"**手算範例（{one}，{r.ref_date} 那個週末）**\n\n"
-                f"- 週末代幣漲跌 = {r.token_end} ÷ {r.token_ref} − 1 = {r.token_move:+.2%}\n"
-                f"- 週一跳空 = {r.stock_open} ÷ {r.stock_close} − 1 = {r.gap:+.2%}\n"
-                f"- 差多少 = {r.token_move:+.2%} − ({r.gap:+.2%}) = {r['diff']:+.2%}" +
-                (f"\n- 反映比例 = {r.token_move:+.2%} ÷ {r.gap:+.2%} = {r.ratio:.0%}" if r.counted else
-                 "\n- 週一跳空小於 0.5%，不計反映比例"))
+    tbl = pd.DataFrame([{
+        "方法": n,
+        "預測開盤價": round(fri_close * (1 + g), 2),
+        "預測跳空 (%)": round(g * 100, 2),
+        "誤差 (%)": round((g - row["stock_gap"]) * 100, 2),
+    } for n, g in preds.items()])
+    best = tbl["誤差 (%)"].abs().idxmin()
+    st.dataframe(tbl.style.apply(lambda r: ["background-color: #dcfce7" if r.name == best else "" for _ in r],
+                                 axis=1), hide_index=True, width="stretch")
+    st.caption(f"綠色 = 這個週末誤差最小的方法：{tbl.loc[best, '方法']}")
+
+# ------------------------------------------------------------------
+# ② 即時試算＋抵押風險
+# ------------------------------------------------------------------
+with tab2:
+    st.subheader("現在是週末：輸入代幣目前的漲跌，預測週一開盤價")
+    left, right = st.columns(2)
+
+    with left:
+        st.markdown("**1. 市場輸入**")
+        ticker2 = st.selectbox("股票", list(config.TICKERS), key="t2")
+        last = weekend[weekend["ticker"] == ticker2].iloc[-1]
+        is_slide = ticker2 == SLIDE_CASE["ticker"]
+        fri = st.number_input("週五收盤價 (USD)", step=1.0, key=f"fri_{ticker2}",
+                              value=SLIDE_CASE["fri_close"] if is_slide else float(round(last["stock_mon_open"], 2)))
+        tok_ret = st.slider("週末代幣目前漲跌 (%)", -15.0, 15.0, SLIDE_CASE["token_ret"], 0.1, key="tok_ret") / 100
+        if is_slide:
+            st.caption("預設值是簡報的假設情境（TSLA 2026-12-04 週末）。把代幣漲跌拉回 0%，可以看到兩個健康係數都安全。")
+        btc_ret = st.slider("同期間比特幣漲跌 (%)", -15.0, 15.0, 0.0, 0.1) / 100
+        with st.expander("進階特徵（隨機森林用）"):
+            rng_pct = st.slider("週末代幣高低價區間 (%)", 0.0, 20.0,
+                                float(round(weekend["token_range"].median() * 100, 1)), 0.1) / 100
+            vol_usd = st.number_input("週末代幣成交金額 (USD)",
+                                      value=float(round(np.expm1(weekend["log_volume"].median()), -2)), step=1000.0)
+
+    feat = {"token_ret": tok_ret, "token_range": rng_pct, "log_volume": np.log1p(vol_usd), "btc_ret": btc_ret}
+    p = predict_all(feat, lin, rf)
+    pred_lin = fri * (1 + p["線性回歸"])
+    lo, hi = fri * (1 + p["線性回歸"] - 1.96 * resid_std), fri * (1 + p["線性回歸"] + 1.96 * resid_std)
+
+    with right:
+        st.markdown("**2. 預測結果**")
+        a, b = st.columns(2)
+        a.metric("傳統預言機（凍結）", f"${fri:,.2f}", "0.00%", delta_color="off")
+        b.metric("AI 預測週一開盤（線性回歸）", f"${pred_lin:,.2f}", f"{p['線性回歸'] * 100:+.2f}%")
+        st.markdown(f"95% 預測區間：**${lo:,.2f} ~ ${hi:,.2f}**")
+        st.caption(f"隨機森林預測：${fri * (1 + p['隨機森林']):,.2f}（{p['隨機森林'] * 100:+.2f}%）")
+
+    st.divider()
+    st.markdown("**3. 抵押風險檢查**：拿這檔代幣當 DeFi 抵押品借穩定幣，週一開盤會不會被清算？")
+    c1, c2, c3 = st.columns(3)
+    qty = c1.number_input("抵押代幣數量", value=SLIDE_CASE["qty"], step=1.0, key="qty")
+    debt = c2.number_input("借款金額 (USDC)", step=100.0, key=f"debt_{ticker2}",
+                           value=SLIDE_CASE["debt"] if is_slide else float(round(fri * 10 * 0.7, -1)))
+    lt = c3.slider("清算門檻（Liquidation Threshold）", 0.5, 0.95, SLIDE_CASE["lt"], 0.01, key="lt")
+    st.caption("健康係數 ＝ 抵押品價值 × 清算門檻 ÷ 借款金額，小於 1 就會被清算。抵押部位為假設情境，不是實際交易。")
+
+    def health(price):  # 健康係數 < 1 會被清算
+        return qty * price * lt / debt if debt > 0 else float("inf")
+
+    hf_frozen, hf_pred, hf_lo = health(fri), health(pred_lin), health(lo)
+    h1, h2, h3 = st.columns(3)
+    h1.metric("健康係數：凍結價格看到的", f"{hf_frozen:.2f}")
+    h2.metric("健康係數：AI 預測週一開盤", f"{hf_pred:.2f}", f"{hf_pred - hf_frozen:+.2f}")
+    h3.metric("健康係數：最壞情境（區間下緣）", f"{hf_lo:.2f}", f"{hf_lo - hf_frozen:+.2f}")
+
+    if hf_frozen >= 1 and hf_pred < 1:
+        st.error("⚠ 凍結預言機顯示安全，但 AI 預測週一開盤後會跌破清算線。建議週末先補抵押品或還款。")
+    elif hf_frozen >= 1 and hf_lo < 1:
+        st.warning("⚠ 預測值仍安全，但最壞情境下會被清算，週末價格波動要留意。")
+    elif hf_frozen < 1:
+        st.error("目前已低於清算線。")
+    else:
+        st.success("即使在最壞情境下，週一開盤也不會被清算。")
+
+# ------------------------------------------------------------------
+# ③ 整體驗證結果
+# ------------------------------------------------------------------
+with tab3:
+    st.subheader("驗證：在模型沒看過的測試集上，誰預測得最準？")
+
+    rows = []
+    for _, r in test.iterrows():
+        for n, g in predict_all(r, lin, rf).items():
+            rows.append({"方法": n, "誤差": g - r["stock_gap"], "方向對": np.sign(g) == np.sign(r["stock_gap"])})
+    ev = pd.DataFrame(rows)
+    res = ev.groupby("方法", sort=False).agg(MAE=("誤差", lambda e: e.abs().mean() * 100),
+                                            方向正確率=("方向對", "mean")).reset_index()
+    base = res.loc[res["方法"] == "凍結價格（傳統預言機）", "MAE"].iloc[0]
+    res["MAE 比凍結基準改善 (%)"] = (base - res["MAE"]) / base * 100
+    res.loc[res["方法"] == "凍結價格（傳統預言機）", "方向正確率"] = np.nan
+
+    best = res.iloc[1:]["MAE"].idxmin()
+    k1, k2, k3 = st.columns(3)
+    k1.metric("凍結基準 MAE", f"{base:.2f}%")
+    k2.metric(f"最佳方法 MAE（{res.loc[best, '方法']}）", f"{res.loc[best, 'MAE']:.2f}%")
+    k3.metric("誤差改善", f"{res.loc[best, 'MAE 比凍結基準改善 (%)']:.1f}%")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        bar = go.Figure(go.Bar(x=res["MAE"], y=res["方法"], orientation="h",
+                               marker_color=[MODEL_COLORS[m] for m in res["方法"]],
+                               text=[f"{v:.2f}%" for v in res["MAE"]], textposition="outside"))
+        bar.update_layout(title="預測誤差 MAE（越小越好）", height=360, margin=dict(t=40, l=10),
+                          yaxis=dict(autorange="reversed"), xaxis_title="MAE (%)")
+        st.plotly_chart(bar, width="stretch")
+    with c2:
+        sc = go.Figure()
+        for t, g in weekend.groupby("ticker"):
+            sc.add_trace(go.Scatter(x=g["token_ret"] * 100, y=g["stock_gap"] * 100, mode="markers", name=t,
+                                    text=g["fri_date"], hovertemplate="%{text}<br>代幣 %{x:.2f}%<br>跳空 %{y:.2f}%"))
+        lim = float(max(weekend["token_ret"].abs().max(), weekend["stock_gap"].abs().max()) * 110)
+        sc.add_trace(go.Scatter(x=[-lim, lim], y=[-lim, lim], mode="lines", name="完全反映",
+                                line=dict(dash="dash", color="gray")))
+        sc.update_layout(title="週末代幣漲跌 vs 週一跳空（全部樣本）", height=360, margin=dict(t=40),
+                         xaxis_title="週末代幣漲跌 (%)", yaxis_title="週一開盤跳空 (%)")
+        st.plotly_chart(sc, width="stretch")
+
+    stats = analysis.descriptive_stats(weekend)
+    s1, s2, s3 = st.columns(3)
+    s1.metric("跳空反映率（中位數）", f"{stats['跳空反映率中位數（|跳空|>0.5%）'] * 100:.0f}%",
+              help="週末代幣漲跌 ÷ 週一跳空，只算 |跳空| > 0.5% 的週末。業界參考值：Binance Research 92%")
+    s2.metric("方向一致率", f"{stats['方向一致率'] * 100:.0f}%")
+    s3.metric("開盤時殘餘偏離（平均絕對值）", f"{stats['殘餘偏離平均絕對值(%)']:.2f}%")
+
+    st.dataframe(res.round(2), hide_index=True, width="stretch")
