@@ -51,13 +51,19 @@ for r in weekend.sort_values(["fri_date", "ticker"]).itertuples():
         "series": weekend_line(token, r.symbol, r.fri_date, r.mon_date),
     })
 
+# 網頁是英文版：把 summary.json 裡會顯示出來的中文轉成英文
+setup = dict(summary["模型設定"])
+for k in ("訓練集", "測試集"):
+    setup[k] = setup[k].replace("（", " (").replace(" 筆）", " samples)")
+setup["線性回歸"] = lin_txt.replace("跳空", "gap").replace("代幣漲跌", "token move")
+
 data = {
     "source": source,
     "built": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     "period": f"{config.START_DATE} ~ {config.END_DATE}",
     "tickers": list(config.TICKERS),
     "stats": summary["描述統計"],
-    "setup": summary["模型設定"],
+    "setup": setup,
     "models": summary["模型比較"],
     "cases": cases,
 }

@@ -4,7 +4,7 @@ Final project for the 2026 Blockchain Application Design course (Group 10), base
 
 US stocks close at 16:00 ET on Friday and do not open again until 09:30 on Monday, so there is no official price in between. Tokenized US stocks (xStocks) keep trading around the clock on Solana. This project uses weekend token prices to estimate the Monday opening gap, and checks how much collateral liquidation risk an oracle would miss if it stayed frozen at the Friday close.
 
-**Project website: https://lhy4290.github.io/Stock-Platform/** (the website and the Streamlit demo are in Traditional Chinese)
+**Project website: https://lhy4290.github.io/Stock-Platform/**
 
 ## Key results
 

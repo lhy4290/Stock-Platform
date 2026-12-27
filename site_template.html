@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>代幣化美股週末動態估值 · 專題成果</title>
+<title>Weekend Valuation of Tokenized US Stocks · Project Results</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root{
@@ -17,7 +17,7 @@
   --c-frozen:#71717a;--c-token:#f59e0b;--c-linear:#60a5fa;--c-rf:#f472b6;
 }}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
 header{border-bottom:1px solid var(--line);background:var(--panel)}
 .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
 .top{display:flex;align-items:center;gap:12px;height:60px}
@@ -59,25 +59,25 @@ a{color:var(--accent)}
 </head>
 <body>
 <header><div class="wrap top">
-  <div class="logo">W</div><b>代幣化美股週末動態估值</b><span class="sp"></span>
+  <div class="logo">W</div><b>Weekend Valuation of Tokenized US Stocks</b><span class="sp"></span>
   <span class="pill" id="srcPill"></span>
 </div></header>
 
 <main class="wrap">
-  <h1>週末代幣價格，能不能提前告訴我們週一開盤價？</h1>
-  <p class="lead">美股週末休市，但 Solana 鏈上的代幣化美股（xStocks）24/7 交易。我們比較週末代幣漲跌與週一開盤跳空，並用 AI 模型預測週一開盤價，和傳統預言機「凍結在週五收盤價」的做法比誤差。<span id="periodTxt"></span></p>
+  <h1>Can weekend token prices tell us where stocks will open on Monday?</h1>
+  <p class="lead">US stock markets close at the weekend, but tokenized US stocks (xStocks) trade 24/7 on Solana. We compare weekend token moves with Monday opening gaps, use AI models to predict the Monday open, and measure the error against a traditional oracle that stays frozen at the Friday close. <span id="periodTxt"></span></p>
 
   <div class="grid k4" id="kpis"></div>
 
   <section class="grid g2">
     <div class="card">
-      <h2>預測週一開盤跳空：各方法誤差（測試集）</h2>
+      <h2>Predicting the Monday gap: error by method (test set)</h2>
       <p class="sub" id="testTxt"></p>
       <div class="chart"><canvas id="maeChart"></canvas></div>
     </div>
     <div class="card">
-      <h2>模型比較明細</h2>
-      <p class="sub">MAE、RMSE 單位為百分點；改善幅度相對凍結基準</p>
+      <h2>Model comparison</h2>
+      <p class="sub">MAE and RMSE are in percentage points; improvement is relative to the frozen baseline</p>
       <table id="modelTable"></table>
       <p class="sub" style="margin-top:14px" id="linTxt"></p>
     </div>
@@ -89,23 +89,23 @@ a{color:var(--accent)}
 
   <section class="grid g2">
     <div class="card">
-      <h2>週末代幣漲跌 vs. 週一開盤跳空</h2>
-      <p class="sub">每一點是一檔股票的一個週末；虛線為「完全反映」的 45° 線</p>
+      <h2>Weekend token move vs. Monday gap</h2>
+      <p class="sub">Each point is one stock over one weekend; the dashed 45° line means the gap is fully reflected</p>
       <div class="chart tall"><canvas id="scatter"></canvas></div>
     </div>
     <div class="card">
-      <h2>隨機森林特徵重要度</h2>
-      <p class="sub">模型幾乎只靠「週末代幣漲跌」一個特徵</p>
+      <h2>Random forest feature importance</h2>
+      <p class="sub">The model relies almost entirely on one feature: the weekend token move</p>
       <div class="chart tall"><canvas id="featChart"></canvas></div>
     </div>
   </section>
 
   <section class="card">
-    <h2>週末案例回放</h2>
-    <p class="sub">選一檔股票和一個週末，看代幣整個週末怎麼走，以及各方法預測的週一開盤價</p>
+    <h2>Weekend case replay</h2>
+    <p class="sub">Pick a stock and a weekend to see how the token moved and what each method predicted for the Monday open</p>
     <div class="ctl">
-      <select id="selTicker"></select>
-      <select id="selWeekend"></select>
+      <select id="selTicker" aria-label="Stock"></select>
+      <select id="selWeekend" aria-label="Weekend"></select>
     </div>
     <div class="grid g2">
       <div class="chart tall"><canvas id="caseChart"></canvas></div>
@@ -118,21 +118,21 @@ a{color:var(--accent)}
 
   <section class="grid g2">
     <div class="card">
-      <h2>方法</h2>
+      <h2>Method</h2>
       <ul class="plain">
-        <li><b>跳空</b>：週一開盤價 ÷ 週五收盤價 − 1（Yahoo Finance）</li>
-        <li><b>週末代幣漲跌</b>：代幣在週五收盤後到週一開盤前最後一根完整小時 K 線的漲跌（GeckoTerminal，Solana DEX）</li>
-        <li><b>跳空反映率</b>：代幣漲跌 ÷ 實際跳空，只計 |跳空| &gt; 0.5% 的樣本</li>
-        <li><b>測試集</b>：依時間切分，最後 30% 的週末不參與訓練</li>
+        <li><b>Gap</b>: Monday open ÷ Friday close − 1 (Yahoo Finance)</li>
+        <li><b>Weekend token move</b>: token price change from the Friday close to the last complete hourly candle before the Monday open (GeckoTerminal, Solana DEXs)</li>
+        <li><b>Gap capture ratio</b>: token move ÷ actual gap, counting only samples with |gap| &gt; 0.5%</li>
+        <li><b>Test set</b>: split by time; the last 30% of weekends are not used for training</li>
       </ul>
     </div>
     <div class="card">
-      <h2>限制</h2>
+      <h2>Limitations</h2>
       <ul class="plain">
-        <li>只有 24 個週末、5 檔股票，樣本小，結果僅供課堂 PoC 參考。</li>
-        <li>大事件常在週一美東 8–9 點盤前才反映（例如 NVDA 2026/11/23 跳空 +33%），不全是週末本身。</li>
-        <li>代幣價格用每小時 K 線，DEX 流動性有限時價格可能失真。</li>
-        <li>本頁不構成任何投資建議。</li>
+        <li>The sample is small (24 weekends, 5 stocks), so treat the results as a classroom PoC only.</li>
+        <li>Major events are often priced in only during the Monday pre-market session, around 8–9 a.m. ET (e.g. the +33% NVDA gap on 2026-11-23), not over the weekend itself.</li>
+        <li>Token prices come from hourly candles and may be distorted when DEX liquidity is low.</li>
+        <li>Nothing on this page is investment advice.</li>
       </ul>
     </div>
   </section>
@@ -148,44 +148,44 @@ const C = {frozen:css('--c-frozen'), token:css('--c-token'), linear:css('--c-lin
 Chart.defaults.color = C.muted; Chart.defaults.borderColor = C.line;
 Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
 const pct = (v,d=2) => (v>0?'+':'')+v.toFixed(d)+'%';
-const NAMES = {frozen:'凍結在週五收盤（傳統預言機）', token:'直接用代幣漲跌', linear:'線性回歸', rf:'隨機森林'};
+const NAMES = {frozen:'Frozen at Friday close (oracle)', token:'Token move as-is', linear:'Linear regression', rf:'Random forest'};
 const MODEL_KEY = m => m.includes('凍結')?'frozen':m.includes('代幣')?'token':m.includes('線性')?'linear':'rf';
 
 // header
 const pill = document.getElementById('srcPill');
-pill.textContent = D.source==='REAL' ? '真實資料' : '模擬資料';
+pill.textContent = D.source==='REAL' ? 'Real data' : 'Simulated data';
 if (D.source==='REAL') pill.classList.add('real');
-document.getElementById('periodTxt').textContent = `資料期間 ${D.period}。`;
+document.getElementById('periodTxt').textContent = ` Data period: ${D.period}.`;
 
 // KPIs
 const S = D.stats, M = D.models;
 const frozen = M.find(m=>MODEL_KEY(m['模型'])==='frozen'), best = [...M].sort((a,b)=>a['MAE(%)']-b['MAE(%)'])[0];
 const kpis = [
-  ['跳空反映率（中位數）', (S['跳空反映率中位數（|跳空|>0.5%）']*100).toFixed(1)+'%', '週末代幣漲跌反映了幾成週一跳空'],
-  ['方向一致率', (S['方向一致率']*100).toFixed(1)+'%', '代幣漲跌與跳空同方向的比例'],
-  ['測試集最佳 MAE', best['MAE(%)'].toFixed(2)+'%', `${best['模型'].replace('基準：','')}；凍結基準 ${frozen['MAE(%)'].toFixed(2)}%`],
-  ['誤差改善', best['MAE 比凍結基準改善(%)'].toFixed(1)+'%', `樣本 ${S['樣本數（股票×週末）']} 筆、${S['週末數']} 個週末`],
+  ['Gap capture ratio (median)', (S['跳空反映率中位數（|跳空|>0.5%）']*100).toFixed(1)+'%', 'Share of the Monday gap reflected in the weekend token move'],
+  ['Direction agreement', (S['方向一致率']*100).toFixed(1)+'%', 'How often the token move and the gap share a direction'],
+  ['Best test-set MAE', best['MAE(%)'].toFixed(2)+'%', `${NAMES[MODEL_KEY(best['模型'])]}; frozen baseline ${frozen['MAE(%)'].toFixed(2)}%`],
+  ['Error reduction', best['MAE 比凍結基準改善(%)'].toFixed(1)+'%', `${S['樣本數（股票×週末）']} samples over ${S['週末數']} weekends`],
 ];
 document.getElementById('kpis').innerHTML = kpis.map(k=>`<div class="card kpi"><div class="lbl">${k[0]}</div><div class="val">${k[1]}</div><div class="note">${k[2]}</div></div>`).join('');
 
 // MAE chart + table
-document.getElementById('testTxt').textContent = `訓練集 ${D.setup['訓練集']}；測試集 ${D.setup['測試集']}`;
-document.getElementById('linTxt').textContent = `線性回歸：${D.setup['線性回歸']}`;
+document.getElementById('testTxt').textContent = `Training: ${D.setup['訓練集']}; test: ${D.setup['測試集']}`;
+document.getElementById('linTxt').textContent = `Linear regression: ${D.setup['線性回歸']}`;
 new Chart(maeChart, {type:'bar',
   data:{labels:M.map(m=>NAMES[MODEL_KEY(m['模型'])]), datasets:[{data:M.map(m=>m['MAE(%)']),
     backgroundColor:M.map(m=>C[MODEL_KEY(m['模型'])]), borderRadius:6, barThickness:28}]},
   options:{indexAxis:'y', maintainAspectRatio:false, plugins:{legend:{display:false},
     tooltip:{callbacks:{label:c=>`MAE ${c.raw.toFixed(2)}%`}}},
-    scales:{x:{title:{display:true,text:'平均絕對誤差 MAE（%），越小越好'},grid:{color:C.line}},y:{grid:{display:false}}}}});
+    scales:{x:{title:{display:true,text:'Mean absolute error, MAE (%), lower is better'},grid:{color:C.line}},y:{grid:{display:false}}}}});
 const tbl = document.getElementById('modelTable');
-tbl.innerHTML = '<tr><th>方法</th><th>MAE</th><th>RMSE</th><th>方向正確</th><th>改善</th></tr>' +
+tbl.innerHTML = '<tr><th>Method</th><th>MAE</th><th>RMSE</th><th>Direction</th><th>Improvement</th></tr>' +
   M.map(m=>{const k=MODEL_KEY(m['模型']);return `<tr class="${m===best?'best':''}"><td><span class="dot" style="background:${C[k]}"></span>${NAMES[k]}</td>
   <td>${m['MAE(%)'].toFixed(2)}</td><td>${m['RMSE(%)'].toFixed(2)}</td><td>${m['方向正確率']==null?'—':(m['方向正確率']*100).toFixed(1)+'%'}</td><td>${m['MAE 比凍結基準改善(%)'].toFixed(1)}%</td></tr>`}).join('');
 
 const lin = M.find(m=>MODEL_KEY(m['模型'])==='linear');
 document.getElementById('insight').innerHTML =
-  `<b>主要發現：</b>週末代幣價格本身就是很好的週一開盤估值訊號。只要直接套用代幣漲跌，測試集誤差就從凍結基準的 ${frozen['MAE(%)'].toFixed(2)}% 降到 ${best['MAE(%)'].toFixed(2)}%（改善 ${best['MAE 比凍結基準改善(%)'].toFixed(0)}%）。`+
-  `AI 模型（線性回歸 ${lin['MAE(%)'].toFixed(2)}%）同樣大幅優於凍結價格，但在這麼小的樣本下沒有勝過最簡單的代幣基準，我們把它當作對照組與未來加入更多特徵的起點。`;
+  `<b>Main finding:</b> the weekend token price is itself a strong signal for the Monday open. Applying the token move directly cuts the test-set error from ${frozen['MAE(%)'].toFixed(2)}% with the frozen baseline to ${best['MAE(%)'].toFixed(2)}% (${best['MAE 比凍結基準改善(%)'].toFixed(0)}% lower). `+
+  `The AI models (linear regression: ${lin['MAE(%)'].toFixed(2)}%) also do better than the frozen price, but with such a small sample they do not beat the simple token baseline. We keep them as a comparison and as a starting point for adding more features.`;
 
 // scatter
 const TCOL = ['#2563eb','#d97706','#16a34a','#9333ea','#dc2626'];
@@ -193,12 +193,12 @@ const lim = Math.ceil(Math.max(...D.cases.map(c=>Math.max(Math.abs(c.gap),Math.a
 new Chart(scatter, {type:'scatter',
   data:{datasets:[...D.tickers.map((t,i)=>({label:t, data:D.cases.filter(c=>c.ticker===t).map(c=>({x:c.token_ret,y:c.gap,c})),
       backgroundColor:TCOL[i%5]+'cc', pointRadius:4.5, pointHoverRadius:7})),
-    {label:'完全反映', type:'line', data:[{x:-lim,y:-lim},{x:lim,y:lim}], borderColor:C.muted, borderDash:[5,5], borderWidth:1, pointRadius:0}]},
-  options:{maintainAspectRatio:false, plugins:{tooltip:{callbacks:{label:x=>x.raw.c?`${x.raw.c.ticker} ${x.raw.c.fri}→${x.raw.c.mon}：代幣 ${pct(x.raw.c.token_ret)}、跳空 ${pct(x.raw.c.gap)}`:''}}},
-    scales:{x:{min:-lim,max:lim,title:{display:true,text:'週末代幣漲跌（%）'}},y:{min:-lim,max:lim,title:{display:true,text:'週一開盤跳空（%）'}}}}});
+    {label:'Fully reflected', type:'line', data:[{x:-lim,y:-lim},{x:lim,y:lim}], borderColor:C.muted, borderDash:[5,5], borderWidth:1, pointRadius:0}]},
+  options:{maintainAspectRatio:false, plugins:{tooltip:{callbacks:{label:x=>x.raw.c?`${x.raw.c.ticker} ${x.raw.c.fri}→${x.raw.c.mon}: token ${pct(x.raw.c.token_ret)}, gap ${pct(x.raw.c.gap)}`:''}}},
+    scales:{x:{min:-lim,max:lim,title:{display:true,text:'Weekend token move (%)'}},y:{min:-lim,max:lim,title:{display:true,text:'Monday opening gap (%)'}}}}});
 
 // feature importance
-const FI = D.setup['隨機森林特徵重要度'], FN = {token_ret:'週末代幣漲跌',token_range:'週末代幣振幅',log_volume:'週末成交量（log）',btc_ret:'同期比特幣漲跌'};
+const FI = D.setup['隨機森林特徵重要度'], FN = {token_ret:'Weekend token move',token_range:'Weekend token range',log_volume:'Weekend volume (log)',btc_ret:'Bitcoin move'};
 new Chart(featChart, {type:'bar', data:{labels:Object.keys(FI).map(k=>FN[k]||k), datasets:[{data:Object.values(FI), backgroundColor:C.rf, borderRadius:6, barThickness:26}]},
   options:{indexAxis:'y', maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.raw*100).toFixed(1)+'%'}}},
     scales:{x:{max:1,ticks:{callback:v=>(v*100)+'%'}},y:{grid:{display:false}}}}});
@@ -210,32 +210,32 @@ const REPLAY = D.cases;
 let caseChart;
 function fillWeekends(){
   const list = REPLAY.filter(c=>c.ticker===selT.value).reverse();
-  selW.innerHTML = list.map((c,i)=>`<option value="${REPLAY.indexOf(c)}">${c.fri} → ${c.mon}（跳空 ${pct(c.gap)}）${c.test?'［測試集］':''}</option>`).join('');
+  selW.innerHTML = list.map((c,i)=>`<option value="${REPLAY.indexOf(c)}">${c.fri} → ${c.mon} (gap ${pct(c.gap)})${c.test?' [test set]':''}</option>`).join('');
   showCase();
 }
 function showCase(){
   const c = REPLAY[+selW.value];
   const labels = c.series.map(p=>{const d=new Date(p[0]);return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:00`});
   const n = labels.length, preds = Object.entries(c.pred).filter(([k,v])=>v!=null);
-  const ds = [{label:c.symbol+' 鏈上代幣（每小時）', data:c.series.map(p=>p[1]), borderColor:C.accent, backgroundColor:C.accent, borderWidth:2, pointRadius:0, tension:.2},
-    {label:'週五收盤', data:labels.map((_,i)=>i===0?c.fri_close:null), pointRadius:6, backgroundColor:C.text, borderColor:C.text, showLine:false},
-    {label:'週一實際開盤', data:labels.map((_,i)=>i===n-1?c.mon_open:null), pointRadius:9, pointStyle:'star', borderColor:css('--bad'), backgroundColor:css('--bad'), borderWidth:2, showLine:false},
-    ...preds.map(([k,v])=>({label:'預測：'+NAMES[k], data:labels.map((_,i)=>i===n-1?+(c.fri_close*(1+v/100)).toFixed(2):null), pointRadius:6, pointStyle:'rectRot', backgroundColor:C[k], borderColor:C[k], showLine:false}))];
+  const ds = [{label:c.symbol+' on-chain token (hourly)', data:c.series.map(p=>p[1]), borderColor:C.accent, backgroundColor:C.accent, borderWidth:2, pointRadius:0, tension:.2},
+    {label:'Friday close', data:labels.map((_,i)=>i===0?c.fri_close:null), pointRadius:6, backgroundColor:C.text, borderColor:C.text, showLine:false},
+    {label:'Actual Monday open', data:labels.map((_,i)=>i===n-1?c.mon_open:null), pointRadius:9, pointStyle:'star', borderColor:css('--bad'), backgroundColor:css('--bad'), borderWidth:2, showLine:false},
+    ...preds.map(([k,v])=>({label:'Predicted: '+NAMES[k], data:labels.map((_,i)=>i===n-1?+(c.fri_close*(1+v/100)).toFixed(2):null), pointRadius:6, pointStyle:'rectRot', backgroundColor:C[k], borderColor:C[k], showLine:false}))];
   if (caseChart) caseChart.destroy();
   caseChart = new Chart(document.getElementById('caseChart'), {type:'line', data:{labels, datasets:ds},
     options:{maintainAspectRatio:false, spanGaps:true, interaction:{mode:'nearest',intersect:false},
       plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}},
-      scales:{x:{ticks:{maxTicksLimit:7},grid:{display:false}},y:{title:{display:true,text:'價格（USD）'}}}}});
+      scales:{x:{ticks:{maxTicksLimit:7},grid:{display:false}},y:{title:{display:true,text:'Price (USD)'}}}}});
   const errs = preds.map(([k,v])=>[k,v,Math.abs(v-c.gap)]), bestK = errs.reduce((a,b)=>a[2]<b[2]?a:b)[0];
-  document.getElementById('caseTable').innerHTML = '<tr><th>方法</th><th>預測開盤價</th><th>預測跳空</th><th>誤差</th></tr>'+
+  document.getElementById('caseTable').innerHTML = '<tr><th>Method</th><th>Predicted open</th><th>Predicted gap</th><th>Error</th></tr>'+
     errs.map(([k,v,e])=>`<tr class="${k===bestK?'best':''}"><td><span class="dot" style="background:${C[k]}"></span>${NAMES[k]}</td><td>${(c.fri_close*(1+v/100)).toFixed(2)}</td><td>${pct(v)}</td><td>${e.toFixed(2)}</td></tr>`).join('');
-  document.getElementById('caseMini').innerHTML = `<div><span>實際跳空</span><b>${pct(c.gap)}</b></div><div><span>週末代幣漲跌</span><b>${pct(c.token_ret)}</b></div><div><span>週五收盤 → 週一開盤</span><b style="font-size:16px">${c.fri_close} → ${c.mon_open}</b></div>` +
-    (c.test?'':`<div style="grid-column:1/-1;font-size:12px;color:${C.muted}">此週末屬於訓練集，線性回歸為樣本內配適；隨機森林只在測試集週末顯示。</div>`);
+  document.getElementById('caseMini').innerHTML = `<div><span>Actual gap</span><b>${pct(c.gap)}</b></div><div><span>Weekend token move</span><b>${pct(c.token_ret)}</b></div><div><span>Friday close → Monday open</span><b style="font-size:16px">${c.fri_close} → ${c.mon_open}</b></div>` +
+    (c.test?'':`<div style="grid-column:1/-1;font-size:12px;color:${C.muted}">This weekend is in the training set, so the linear regression is an in-sample fit. Random forest predictions are shown only for test-set weekends.</div>`);
 }
 selT.onchange = fillWeekends; selW.onchange = showCase;
 fillWeekends();
 
-document.getElementById('foot').innerHTML = `資料來源：GeckoTerminal（Solana 鏈上 DEX 每小時 K 線）、Yahoo Finance（美股日線、比特幣每小時價格）。資料性質：${D.source==='REAL'?'真實公開市場資料':'模擬資料'}。頁面產生於 ${D.built}。<br>2026 區塊鏈應用設計 期末專題 PoC，對應題目十五「AI 驅動 RWA 動態估值與風險評級系統」。本頁不構成投資建議。`;
+document.getElementById('foot').innerHTML = `Sources: GeckoTerminal (hourly candles from Solana DEXs) and Yahoo Finance (daily US stock prices, hourly Bitcoin prices). Data type: ${D.source==='REAL'?'real public market data':'simulated data'}. Page generated on ${D.built}.<br>Final project PoC for the 2026 Blockchain Application Design course, based on topic 15, “AI-driven dynamic valuation and risk rating for RWAs”. Not investment advice.`;
 </script>
 </body>
 </html>
