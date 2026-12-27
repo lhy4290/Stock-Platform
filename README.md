@@ -14,14 +14,25 @@ Five tickers (TSLA, NVDA, AAPL, SPY, COIN) over 24 weekends, giving 110 real sam
 - Using the token move directly as the prediction cuts the error by **77%** compared with freezing at the Friday close.
 - **The AI models did not beat the simplest method.**
 
-| Method | How it predicts the Monday gap | Test MAE | Direction accuracy |
-|---|---|---|---|
-| Frozen at Friday close (traditional oracle) | gap = 0 | 3.03% | – |
-| Token move as-is | gap = weekend token move | **0.69%** | 97.5% |
-| Linear regression (AI) | gap = a + b × token move | 0.94% | 95.0% |
-| Random forest (AI) | token move, volatility, trading volume, Bitcoin move | 1.97% | 95.0% |
+| Method | How it predicts the Monday gap | Test MAE | Test RMSE | Direction accuracy |
+|---|---|---|---|---|
+| Frozen at Friday close (traditional oracle) | gap = 0 | 3.03% | 6.22% | – |
+| Token move as-is | gap = weekend token move | **0.69%** | **1.25%** | 97.5% |
+| Linear regression (AI) | gap = a + b × token move | 0.94% | 1.99% | 95.0% |
+| Random forest (AI) | token move, volatility, trading volume, Bitcoin move | 1.97% | 5.28% | 95.0% |
 
 The data is split by time: the first 70% of weekends for training (70 samples) and the last 30% for testing (40 samples). The models never see the test set during training.
+
+RMSE weights large misses more heavily than MAE. The random forest's RMSE is far above its MAE mainly because of one case: NVDA on 2026-11-23, where it predicted a gap of +2.8% and the stock opened 33.1% higher.
+
+The random forest relies mostly on the weekend token move:
+
+| Feature | Importance |
+|---|---|
+| Weekend token move | 87.1% |
+| Weekend token price range (volatility) | 8.3% |
+| Weekend trading volume (log) | 3.0% |
+| Bitcoin move | 1.7% |
 
 ![Prediction error by method](output/fig2_model_mae_en.png)
 
@@ -111,6 +122,8 @@ You can open `index.html` directly in a browser; it works offline. It shows the 
 - **Weekend token move** = token price before the Monday open ÷ token price at the Friday close − 1
 - **Gap capture ratio** = weekend token move ÷ Monday gap; we report the median over samples where the absolute gap is above 0.5%
 - **MAE** = mean absolute error between the predicted and actual gap
+- **RMSE** = square root of the mean squared error between the predicted and actual gap
+- **Feature importance** = share of the random forest's total impurity reduction that comes from each feature (values may not add up to exactly 100% because of rounding)
 
 ## Limitations and future work
 
