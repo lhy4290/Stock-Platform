@@ -1,0 +1,36 @@
+<div class="app">
+  <button id="lang"></button>
+  <p class="flag" id="simulated" data-t="simulated" hidden></p>
+
+  <section id="weekend">
+    <h1 id="moment" aria-live="polite"></h1>
+    <div class="plot" id="replay"></div>
+    <input type="range" id="clock" min="0" step="1" data-label="clockLabel">
+    <div class="picker">
+      <div class="grid" id="grid" role="group" data-label="gridLabel"></div>
+    </div>
+  </section>
+
+  <section id="loan">
+    <h2 id="verdict" aria-live="polite"></h2>
+    <div class="split">
+      <div class="plot" id="fall"></div>
+      <div class="position">
+        <p class="health"><b id="hf"></b><span id="hfNote"></span></p>
+        <div class="field"><label><span data-t="collateral"></span> <output id="qtyOut"></output></label><div class="tokens" id="tokens"></div></div>
+        <div class="field"><label for="debt"><span data-t="loan"></span> <output id="debtOut"></output></label><input type="range" id="debt" min="0" step="10"></div>
+        <div class="field"><label for="lt"><span data-t="threshold"></span> <output id="ltOut"></output></label><input type="range" id="lt" min="0.5" max="0.95" step="0.01"></div>
+        <button class="go" id="repay"></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="record">
+    <h2 data-t="recordTitle"></h2>
+    <div class="plot" id="misses"></div>
+    <p class="aside" id="capture"></p>
+  </section>
+
+  <footer data-t="foot"></footer>
+  <div class="tip" id="tip" hidden></div>
+</div>

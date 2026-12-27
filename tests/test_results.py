@@ -1,4 +1,4 @@
-"""確認內附資料能重現簡報的主要數字，以及 Streamlit 三個分頁能正常操作。不會改寫 data/ 或 output/。"""
+"""確認內附資料能重現簡報的主要數字，以及 Demo 能正常啟動、數字正確。不會改寫 data/ 或 output/。"""
 import json
 import re
 import shutil
@@ -10,6 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 import analysis
 import config
+import demo_data
 
 ROOT = Path(__file__).parents[1]
 
@@ -67,22 +68,29 @@ def test_site_builds_from_template(tmp_path):
     assert not re.search("[\u3000-\u9fff\uff00-\uffef]", "".join(shown))   # 顯示在英文網頁上的文字
 
 
-def health(at):
-    return [m.value for m in at.metric if m.label.startswith("Health factor")]
+@pytest.fixture(scope="module")
+def demo():
+    return demo_data.build(*demo_data.load())
 
 
-def test_app_liquidation_scenario_matches_slides():
+def test_demo_liquidation_scenario_matches_slides(demo):
+    loan, m = demo["loan"], demo["model"]
+    c = next(c for c in demo["cases"] if (c["ticker"], c["fri"]) == (loan["ticker"], loan["fri"]))
+    gap = m["a"] + m["b"] * c["ret"]
+    health = [loan["qty"] * c["close"] * (1 + g) * loan["lt"] / loan["debt"] for g in (0, gap, gap - 1.96 * m["sd"])]
+    assert [f"{h:.2f}" for h in health] == ["1.07", "0.99", "0.97"]
+
+
+def test_demo_uses_real_results(demo):
+    assert not demo["simulated"] and len(demo["cases"]) == 110
+    assert [m["name"] for m in demo["methods"]] == ["Token price", "Linear regression", "Random forest", "Friday close"]
+    assert [m["mae"] * 100 for m in demo["methods"]] == pytest.approx([0.695, 0.944, 1.967, 3.033], abs=0.02)
+    for c in demo["cases"]:  # 走勢從週五收盤開始，結束在開盤前最後一根 K 線
+        assert c["path"][0][1] == pytest.approx(c["close"], abs=0.01)
+        assert c["path"][-1][1] == pytest.approx(c["close"] * (1 + c["ret"]), abs=0.01)
+        assert c["path"][-1][0] <= c["openMs"]
+
+
+def test_app_runs():
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-    assert not at.exception
-    assert health(at) == ["1.07", "0.99", "0.97"]
-    assert any("below the liquidation line" in e.value for e in at.error)
-    at.slider(key="tok_ret").set_value(0.0).run()
-    assert not at.exception and health(at)[:2] == ["1.07", "1.07"]
-
-
-def test_app_every_ticker_runs():
-    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-    for t in config.TICKERS:
-        at.selectbox(key="t1").set_value(t)
-        at.selectbox(key="t2").set_value(t).run()
-        assert not at.exception, t
+    assert not at.exception and not at.error
