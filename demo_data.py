@@ -16,6 +16,11 @@ def load():
     return weekend, token, source
 
 
+def _r(v):
+    """去掉浮點運算最末幾位的雜訊，讓每次產生的網頁都相同。"""
+    return round(float(v), 10)
+
+
 def _path(row, bars):
     """休市期間的代幣走勢：[美東時間毫秒, 換算成週五收盤股價水準的價格]。"""
     t0 = analysis._ny_time(row.fri_date, "13:00" if row.fri_date in config.EARLY_CLOSE_DATES else "16:00")
@@ -51,7 +56,7 @@ def build(weekend, token, source) -> dict:
     methods = []
     for name, p in preds.items():
         err = (p - test["stock_gap"]).abs()
-        methods.append({"name": name, "mae": float(err.mean()), "errors": [float(e) for e in err]})
+        methods.append({"name": name, "mae": _r(err.mean()), "errors": [_r(e) for e in err]})
     methods.sort(key=lambda m: m["mae"])
 
     return {
@@ -61,6 +66,6 @@ def build(weekend, token, source) -> dict:
         "testIndex": [int(i) for i in test.index],
         "methods": methods,
         "capture": analysis.descriptive_stats(weekend)["跳空反映率中位數（|跳空|>0.5%）"],
-        "model": {"a": float(lin.intercept_), "b": float(lin.coef_[0]), "sd": resid_std},
+        "model": {"a": _r(lin.intercept_), "b": _r(lin.coef_[0]), "sd": _r(resid_std)},
         "loan": SLIDE_LOAN,
     }

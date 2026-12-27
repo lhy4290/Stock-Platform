@@ -66,7 +66,7 @@ const day = s => { const [, m, d] = s.split("-"); return T.date(+m, +d); };
 const weekday = ms => T.days[new Date(ms).getUTCDay()];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-export default function ({ data, parentElement: root }) {
+export default function mount({ data, parentElement: root }) {
   if (root.querySelector(".app").dataset.ready) return;
   root.querySelector(".app").dataset.ready = "1";
   const $ = id => root.getElementById(id);

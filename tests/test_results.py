@@ -2,6 +2,8 @@
 import json
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -54,23 +56,23 @@ def test_slide_cases(weekend, ticker, fri, gap, token):
     assert r.token_ret * 100 == pytest.approx(token, abs=0.01)
 
 
-def test_site_builds_from_template(tmp_path):
-    for f in ("config.py", "build_site.py", "site_template.html"):
-        shutil.copy(ROOT / f, tmp_path)
-    for d in ("data", "output"):
-        shutil.copytree(ROOT / d, tmp_path / d, ignore=shutil.ignore_patterns("_cache_*"))
-    import subprocess, sys
-    subprocess.run([sys.executable, "-X", "utf8", "build_site.py"], cwd=tmp_path, check=True)
-    line = next(x for x in (tmp_path / "index.html").read_text(encoding="utf-8").splitlines() if x.startswith("const D = "))
-    data = json.loads(line[len("const D = "):].rstrip(";"))
-    assert data["source"] == "REAL" and len(data["cases"]) == 110
-    shown = [data["setup"][k] for k in ("訓練集", "測試集", "線性回歸")]
-    assert not re.search("[\u3000-\u9fff\uff00-\uffef]", "".join(shown))   # 顯示在英文網頁上的文字
-
-
 @pytest.fixture(scope="module")
 def demo():
     return demo_data.build(*demo_data.load())
+
+
+def test_site_builds_from_template(tmp_path, demo):
+    for f in ("config.py", "analysis.py", "demo_data.py", "build_site.py", "site_template.html"):
+        shutil.copy(ROOT / f, tmp_path)
+    for d in ("data", "output", "demo_ui"):
+        shutil.copytree(ROOT / d, tmp_path / d, ignore=shutil.ignore_patterns("_cache_*"))
+    subprocess.run([sys.executable, "-X", "utf8", "build_site.py"], cwd=tmp_path, check=True)
+    html = (tmp_path / "index.html").read_text(encoding="utf-8")
+    line = next(x for x in html.splitlines() if x.startswith("const D = "))
+    assert json.loads(line[len("const D = "):].rstrip(";")) == json.loads(json.dumps(demo))  # 網站和 Demo 用同一份數字
+    assert "__" not in re.sub(r"const D = .*", "", html)                  # 沒有漏換的標記
+    assert not re.search(r"<script[^>]*\bsrc=|<link\b|^\s*import\b", html, re.M)  # 離線也能開
+    assert html == (ROOT / "index.html").read_text(encoding="utf-8")      # 根目錄的網頁是最新的
 
 
 def test_demo_liquidation_scenario_matches_slides(demo):
