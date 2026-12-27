@@ -4,6 +4,8 @@
 
 美股週五 16:00 收盤，到週一 09:30 才開盤，中間沒有官方價格；但代幣化美股（xStocks）在 Solana 鏈上 24 小時都能交易。本專題用週末的代幣價格估計週一開盤跳空，並檢查預言機若停在週五收盤價，會漏掉多少抵押品清算風險。
 
+**成果網頁：https://lhy4290.github.io/Stock-Platform/**
+
 ## 主要結果
 
 TSLA、NVDA、AAPL、SPY、COIN 五檔，24 個週末，共 110 筆真實樣本（2026-07-01 ～ 2026-12-18）。
@@ -129,7 +131,7 @@ python build_site.py              # 成果網頁 index.html
 
 ## 來源
 
-主流程的程式與資料來自同組組員的倉庫 [HuangLingWei/tokenized-stock-weekend](https://github.com/HuangLingWei/tokenized-stock-weekend)，本倉庫依期末簡報整理與修改。簡報使用的成果網頁：https://huanglingwei.github.io/tokenized-stock-weekend/
+主流程的程式與資料來自同組組員的倉庫 [HuangLingWei/tokenized-stock-weekend](https://github.com/HuangLingWei/tokenized-stock-weekend)，本倉庫依期末簡報整理與修改。
 
 - 代幣價格：GeckoTerminal（Solana DEX 每小時 K 線）；美股與比特幣價格：Yahoo Finance
 - Binance Research（2026/7/29）；Bitquery（2026/10/5，11/3 更新）
