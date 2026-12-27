@@ -1,140 +1,144 @@
-# AI 驅動的代幣化美股週末動態估值
+# AI-Driven Weekend Valuation of Tokenized US Stocks
 
-2026 區塊鏈應用設計 期末專題（第 10 組）。對應參考題目十五「AI 驅動 RWA 動態估值與風險評級系統」。
+Final project for the 2026 Blockchain Application Design course (Group 10), based on reference topic 15, "AI-driven dynamic valuation and risk rating for RWAs" (real-world assets).
 
-美股週五 16:00 收盤，到週一 09:30 才開盤，中間沒有官方價格；但代幣化美股（xStocks）在 Solana 鏈上 24 小時都能交易。本專題用週末的代幣價格估計週一開盤跳空，並檢查預言機若停在週五收盤價，會漏掉多少抵押品清算風險。
+US stocks close at 16:00 ET on Friday and do not open again until 09:30 on Monday, so there is no official price in between. Tokenized US stocks (xStocks) keep trading around the clock on Solana. This project uses weekend token prices to estimate the Monday opening gap, and checks how much collateral liquidation risk an oracle would miss if it stayed frozen at the Friday close.
 
-**成果網頁：https://lhy4290.github.io/Stock-Platform/**
+**Project website: https://lhy4290.github.io/Stock-Platform/** (the website and the Streamlit demo are in Traditional Chinese)
 
-## 主要結果
+## Key results
 
-TSLA、NVDA、AAPL、SPY、COIN 五檔，24 個週末，共 110 筆真實樣本（2026-07-01 ～ 2026-12-18）。
+Five tickers (TSLA, NVDA, AAPL, SPY, COIN) over 24 weekends, giving 110 real samples (2026-07-01 to 2026-12-18).
 
-- 跳空反映率中位數 **83.9%**：週一跳空有八成多，在開盤前的代幣價格就看得到
-- 直接用代幣漲跌來預測，誤差比凍結在週五收盤價少 **77%**
-- **AI 沒有打敗最簡單的方法**
+- The median gap capture ratio is **83.9%**: more than 80% of the Monday gap is already visible in the token price before the open.
+- Using the token move directly as the prediction cuts the error by **77%** compared with freezing at the Friday close.
+- **The AI models did not beat the simplest method.**
 
-| 方法 | 怎麼預測週一跳空 | 測試集 MAE | 方向正確率 |
+| Method | How it predicts the Monday gap | Test MAE | Direction accuracy |
 |---|---|---|---|
-| 凍結在週五收盤（傳統預言機） | 跳空 ＝ 0 | 3.03% | – |
-| 直接用代幣漲跌 | 跳空 ＝ 週末代幣漲跌 | **0.69%** | 97.5% |
-| 線性回歸（AI） | 跳空 ＝ a ＋ b × 代幣漲跌 | 0.94% | 95.0% |
-| 隨機森林（AI） | 代幣漲跌、波動、成交金額、比特幣漲跌 | 1.97% | 95.0% |
+| Frozen at Friday close (traditional oracle) | gap = 0 | 3.03% | – |
+| Token move as-is | gap = weekend token move | **0.69%** | 97.5% |
+| Linear regression (AI) | gap = a + b × token move | 0.94% | 95.0% |
+| Random forest (AI) | token move, volatility, trading volume, Bitcoin move | 1.97% | 95.0% |
 
-依時間切分：前 70% 的週末訓練（70 筆），後 30% 測試（40 筆），模型沒看過測試集。
+The data is split by time: the first 70% of weekends for training (70 samples) and the last 30% for testing (40 samples). The models never see the test set during training.
 
-![各方法的預測誤差](output/fig2_model_mae.png)
+![Prediction error by method](output/fig2_model_mae_en.png)
 
-![代幣漲跌與週一跳空](output/fig1_scatter.png)
+![Weekend token move vs. Monday gap](output/fig1_scatter_en.png)
 
-## 為什麼業界數字差這麼多：量到幾點
+## Why industry figures differ so much: the cutoff time
 
-| 來源 | 截止時間 | 反映週一跳空 |
+| Source | Cutoff (ET) | Share of Monday gap reflected |
 |---|---|---|
-| Bitquery | 週日 18:00，期貨開盤前 | 10% |
-| Bitquery | 週一 09:00，盤前 | 85% |
-| Binance Research（bStocks，7 個週末） | 週一 09:30，開盤前 | 92% |
-| **本專題（xStocks，24 個週末）** | 週一開盤前最後一根完整小時 K 線 | **83.9%** |
+| Bitquery | Sunday 18:00, before futures open | 10% |
+| Bitquery | Monday 09:00, pre-market | 85% |
+| Binance Research (bStocks, 7 weekends) | Monday 09:30, just before the open | 92% |
+| **This project (xStocks, 24 weekends)** | Last complete hourly candle before the Monday open | **83.9%** |
 
-資訊多半在期貨開盤後、週一盤前才進來。我們另外做了一份只量到**週日晚上**的分析，反映率中位數只有 33%，方向與這個解釋一致；見 [sunday_cutoff/](sunday_cutoff/)。兩份分析的股票、期間和交易池不完全相同，不能直接相減比較。
+Most of the information arrives between the futures open and the Monday pre-market session. We also ran a separate analysis that stops on **Sunday night**. Its median capture ratio is only 33%, which is consistent with this explanation; see [sunday_cutoff/](sunday_cutoff/). The two analyses do not use exactly the same tickers, period and trading pools, so their figures should not be subtracted from each other.
 
-學術研究的看法較保守：世界交易所聯合會（WFE）認為價格發現仍由傳統交易所主導；Scharnowski（2026）發現代幣交易量集中在交易所開盤時段；Cong 等人（2025）整理了一比一擔保、24/7 交易等制度背景。
+Academic research is more cautious. The World Federation of Exchanges (WFE) finds that price discovery is still led by traditional exchanges. Scharnowski (2026) finds that token trading volume is concentrated in exchange opening hours. Cong et al. (2025) describe the institutional background, such as 1:1 backing and 24/7 trading.
 
-## 案例
+## Case studies
 
-**TSLA 2026-12-04 → 12-07**：週一開盤跳空 −9.70%，代幣在開盤前已先跌 9.25%。代幣週六、週日變動不大，主要是週一清晨才急跌。
+**TSLA, 2026-12-04 → 12-07**: the stock opened 9.70% lower on Monday, and the token had already fallen 9.25% before the open. The token moved little on Saturday and Sunday; most of the drop came early on Monday morning.
 
-**抵押清算（假設情境）**：抵押 10 顆 TSLA 代幣、借 2,880 美元穩定幣，清算門檻 0.75，週五收盤價 410.65，代幣下跌 9.3%。
+**Collateral liquidation (hypothetical scenario)**: 10 TSLA tokens are posted as collateral for a loan of 2,880 USD in stablecoins, with a liquidation threshold of 0.75, a Friday close of 410.65 and a token drop of 9.3%.
 
-健康係數 ＝ 抵押品價值 × 清算門檻 ÷ 借款金額，小於 1 就會被清算。
+Health factor = collateral value × liquidation threshold ÷ loan amount. A position with a health factor below 1 is liquidated.
 
-| 用哪個價格算 | 健康係數 |
+| Price used | Health factor |
 |---|---|
-| 凍結在週五收盤 | 1.07（看起來安全） |
-| AI 預測週一開盤 | 0.99（會被清算） |
-| 最壞情境（95% 預測區間下緣） | 0.97 |
+| Frozen at Friday close | 1.07 (looks safe) |
+| AI-predicted Monday open | 0.99 (would be liquidated) |
+| Worst case (lower bound of the 95% prediction interval) | 0.97 |
 
-## 系統架構
+## System architecture
 
 ```
-鏈上  GeckoTerminal API：Solana DEX 上 xStocks 每小時價格與成交金額 ─┐
-                                                                    ├─ Python：對齊週末、訓練與比較模型 ─┬─ 成果網頁 index.html
-鏈下  Yahoo Finance：美股週五收盤、週一開盤，比特幣每小時價格 ───────┘                                    └─ Streamlit Demo app.py
+On-chain   GeckoTerminal API                      ─┐
+           hourly xStocks price and volume         │   Python                    ┌─ Website: index.html
+           on Solana DEXs                          ├─  align weekends,          ─┤
+Off-chain  Yahoo Finance                           │   train and compare models  └─ Streamlit demo: app.py
+           Friday close, Monday open, hourly BTC  ─┘
 ```
 
-區塊鏈的角色：代幣成交紀錄寫在鏈上，是休市時公開、可驗證的價格來源。本次 PoC 只讀取資料，不寫智能合約。
+Role of the blockchain: token trades are recorded on-chain, which makes them a public and verifiable price source while the stock market is closed. This PoC only reads data and does not include any smart contracts.
 
-## 執行
+## Getting started
 
-需要 Python 3.11 以上。
+Requires Python 3.11 or later.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate            # macOS / Linux：source .venv/bin/activate
+.venv\Scripts\activate            # macOS / Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-streamlit run app.py              # 三個分頁：案例回放、即時試算＋抵押風險、整體驗證
-python -m pytest -q               # 檢查內附資料能否重現上面的數字
+streamlit run app.py              # three tabs: case replay, live estimate + collateral risk, overall validation
+python -m pytest -q               # checks that the included data reproduces the figures above
 ```
 
-用內附資料重算結果：
+To recompute the results from the included data:
 
 ```bash
-python analysis.py                # 週末樣本、模型比較 → output/
-python plots.py                   # 四張圖
-python build_site.py              # 成果網頁 index.html
+python analysis.py                # weekend samples and model comparison → output/
+python plots.py                   # four charts (Chinese labels, used in the slides)
+python plots_en.py                # English versions of the two charts in this README
+python build_site.py              # website: index.html
 ```
 
-`index.html` 可以直接用瀏覽器打開（圖表套件由 CDN 載入，需要網路）。
+You can open `index.html` directly in a browser. The chart library loads from a CDN, so an internet connection is needed.
 
-> `python run_all.py` 會重抓美股與比特幣價格並覆寫 `data/`、`output/`；代幣價格沿用 `data/_cache_*.csv`，要重抓須先刪除快取，但 GeckoTerminal 免費版的歷史資料長度有限，較早的週末可能抓不回來。`python run_all.py --demo` 會用**模擬資料**覆寫真實資料，請在另一份副本執行。
+> `python run_all.py` downloads stock and Bitcoin prices again and overwrites `data/` and `output/`. Token prices are reused from `data/_cache_*.csv`; delete the cache to download them again, but note that the free GeckoTerminal tier has limited history, so earlier weekends may no longer be available. `python run_all.py --demo` overwrites the real data with **simulated data**, so run it in a separate copy.
 
-## 檔案
+## Files
 
-| 位置 | 內容 |
+| Path | Contents |
 |---|---|
-| `app.py` | Streamlit Demo |
-| `index.html` | 成果網頁，由 `build_site.py` 和 `site_template.html` 產生 |
-| `config.py` | 股票清單、期間、提早收盤日、模型設定 |
-| `fetch_data.py`、`analysis.py`、`plots.py` | 抓資料、整理樣本與模型、畫圖 |
-| `data/`、`output/` | 真實資料；分析結果與圖表 |
-| `tests/` | 主要數字與 Demo 的自動測試 |
-| `sunday_cutoff/` | 補充分析：只量到週日晚上 |
+| `app.py` | Streamlit demo |
+| `index.html` | Website, generated by `build_site.py` from `site_template.html` |
+| `config.py` | Tickers, date range, early-close days and model settings |
+| `fetch_data.py`, `analysis.py` | Data download; sample preparation and models |
+| `plots.py`, `plots_en.py` | Charts in Chinese and English |
+| `data/`, `output/` | Real data; results and charts |
+| `tests/` | Automated tests for the main figures and the demo |
+| `sunday_cutoff/` | Supplementary analysis that stops on Sunday night |
 
-## 指標定義
+## Metric definitions
 
-- **週一跳空** ＝ 週一開盤價 ÷ 週五收盤價 − 1（連假則為下一個交易日）
-- **週末代幣漲跌** ＝ 週一開盤前代幣價 ÷ 週五收盤時代幣價 − 1
-- **跳空反映率** ＝ 週末代幣漲跌 ÷ 週一跳空，取中位數，只計 |跳空| > 0.5% 的樣本
-- **MAE** ＝ 預測跳空與實際跳空的平均絕對誤差
+- **Monday gap** = Monday open ÷ Friday close − 1 (the next trading day after a long weekend)
+- **Weekend token move** = token price before the Monday open ÷ token price at the Friday close − 1
+- **Gap capture ratio** = weekend token move ÷ Monday gap; we report the median over samples where the absolute gap is above 0.5%
+- **MAE** = mean absolute error between the predicted and actual gap
 
-## 限制與未來延伸
+## Limitations and future work
 
-- 只有 24 個週末、5 檔股票，測試集 40 筆，僅供課堂 PoC 參考
-- 測試期間含 NVDA、TSLA 的大跳空，77% 的改善幅度受其影響
-- 大事件多在週一盤前才反映：NVDA 2026-11-23 跳空 +33%，代幣在開盤前漲 27%
-- 使用每小時 K 線，DEX 流動性不足時價格可能失真
-- 「AI 的價值在預測區間與風險提醒」是我們的看法，尚未另外驗證
-- 未來：加入期貨開盤後的價格當特徵；把估值寫進預言機合約，作為另一個參考來源
+- The sample is small: 24 weekends, 5 tickers and 40 test samples. Treat the results as a classroom PoC only.
+- The test period includes large NVDA and TSLA gaps, which affect the 77% improvement.
+- Major events are mostly priced in during the Monday pre-market session. On 2026-11-23, NVDA opened 33% higher, while the token had risen 27% before the open.
+- Prices come from hourly candles and may be distorted when DEX liquidity is low.
+- The view that AI adds value through prediction intervals and risk alerts is our own and has not been tested separately.
+- Future work: add prices after the futures open as a feature, and write the estimate to an oracle contract as an additional reference source.
 
-## 實作範圍與 AI 協作
+## Scope and use of AI
 
-| 功能 | 狀態 |
+| Feature | Status |
 |---|---|
-| 抓鏈上與美股資料、週末對齊與指標 | 已完成 |
-| 四種方法比較、成果網頁 | 已完成 |
-| Streamlit 三個分頁 | 已完成（本機執行） |
-| 抵押清算試算 | 假設情境 |
-| 預言機合約、鏈上借貸合約 | 未來工作 |
+| On-chain and stock data collection, weekend alignment, metrics | Done |
+| Comparison of four methods, website | Done |
+| Streamlit demo with three tabs | Done (runs locally) |
+| Collateral liquidation calculator | Hypothetical scenario |
+| Oracle contract, on-chain lending contract | Future work |
 
-使用 Claude 協助選題與文獻搜尋，以及撰寫抓資料、模型、畫圖、網頁與 Demo 的程式。檢查方式：對照參考題型確認方向、先用模擬資料跑通流程再換真實資料、實際操作每個分頁並修正圖表、人工抽查週末價格。
+We used Claude to help with topic selection and literature search, and to write the code for data collection, models, charts, the website and the demo. We checked the work by comparing the direction with the reference topic, testing the pipeline on simulated data before switching to real data, going through every tab and correcting the charts, and spot-checking weekend prices by hand.
 
-## 來源
+## Sources
 
-主流程的程式與資料來自同組組員的倉庫 [HuangLingWei/tokenized-stock-weekend](https://github.com/HuangLingWei/tokenized-stock-weekend)，本倉庫依期末簡報整理與修改。
+The code and data for the main pipeline come from a group member's repository, [HuangLingWei/tokenized-stock-weekend](https://github.com/HuangLingWei/tokenized-stock-weekend). This repository reorganizes and modifies them to match the final presentation.
 
-- 代幣價格：GeckoTerminal（Solana DEX 每小時 K 線）；美股與比特幣價格：Yahoo Finance
-- Binance Research（2026/7/29）；Bitquery（2026/10/5，11/3 更新）
-- Scharnowski (2026), JIFMIM 110:102355；Cong, Landsman, Rabetti, Zhang & Zhao (2025), SSRN 5937314；WFE 研究（2025/7–2026/5 資料）
+- Token prices: GeckoTerminal (hourly candles from Solana DEXs). Stock and Bitcoin prices: Yahoo Finance
+- Binance Research (2026-07-29); Bitquery (2026-10-05, updated 2026-11-03)
+- Scharnowski (2026), JIFMIM 110:102355; Cong, Landsman, Rabetti, Zhang & Zhao (2025), SSRN 5937314; WFE study (data from 2025-07 to 2026-05)
 
-本專題為課堂報告，不構成投資建議。
+This is a course project and does not constitute investment advice.
